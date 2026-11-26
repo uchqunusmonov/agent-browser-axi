@@ -53,6 +53,29 @@ npm install && npm run build
 npm link
 ```
 
+## Jcode Integration
+
+`agent-browser-axi` integrates with [Jcode](https://github.com/1jehuang/jcode) via lifecycle hooks and skills.
+
+### Install SessionStart hook
+
+```sh
+agent-browser-axi setup hooks
+```
+
+This idempotently adds `"agent-browser-axi --skill"` to `[hooks].session_start` in `$JCODE_HOME/config.toml` (defaulting to `~/.jcode/config.toml`) without clobbering existing hooks or other TOML sections. If `session_start` already has a hook string or array, `agent-browser-axi` preserves existing entries in a TOML array.
+
+### Install Jcode skill
+
+To expose `agent-browser-axi` in Jcode's skill catalog, write the skill file into `~/.jcode/skills/` (or `$JCODE_HOME/skills/`):
+
+```sh
+mkdir -p ~/.jcode/skills/agent-browser-axi
+agent-browser-axi --skill > ~/.jcode/skills/agent-browser-axi/SKILL.md
+```
+
+You can also print the skill instructions directly at any time with `agent-browser-axi --skill`.
+
 ## How It Works
 
 ```
@@ -84,17 +107,19 @@ npm link
 | `back`                | Navigate back                       |
 | `wait <ms\|selector>` | Wait for time or CSS selector       |
 | `eval <js>`           | Evaluate JavaScript in page context |
+| `setup hooks`         | Install Jcode `session_start` hook  |
 
 Running with no command is equivalent to `snapshot`.
 
 ### Flags
 
-| Flag            | Description                     |
-| --------------- | ------------------------------- |
-| `--selector`    | Filter snapshot by CSS selector |
-| `--depth`       | Limit snapshot tree depth       |
-| `--interactive` | Show only interactive elements  |
-| `--help`        | Show usage information          |
+| Flag            | Description                         |
+| --------------- | ----------------------------------- |
+| `--selector`    | Filter snapshot by CSS selector     |
+| `--depth`       | Limit snapshot tree depth           |
+| `--interactive` | Show only interactive elements      |
+| `--skill`       | Print agent skill instructions      |
+| `--help`        | Show usage information              |
 
 ## Development
 

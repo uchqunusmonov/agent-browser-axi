@@ -1,14 +1,23 @@
 import { encode } from '@toon-format/toon';
 import { AbError, abExec } from './ab.js';
+import { getSkillContent, installJcodeHooks } from './setup.js';
 import { countRefs, extractTitle } from './snapshot.js';
 import { getSuggestions } from './suggestions.js';
 
 const HELP = `usage: agent-browser-axi <command> [args] [flags]
-commands[11]:
+commands[12]:
   open <url>, snapshot, click @<ref>, fill @<ref> <text>, type <text>,
-  press <key>, scroll <dir>, back, wait <ms|selector>, eval <js>, (none)=snapshot
-flags[3]:
-  --selector <css>, --depth <n>, --interactive
+  press <key>, scroll <dir>, back, wait <ms|selector>, eval <js>,
+  setup hooks, (none)=snapshot
+flags[4]:
+  --selector <css>, --depth <n>, --interactive, --skill
+`;
+
+const SETUP_HELP = `usage: agent-browser-axi setup <subcommand>
+subcommands[1]:
+  hooks   Install Jcode session_start hook into $JCODE_HOME/config.toml (default: ~/.jcode/config.toml)
+flags[1]:
+  --skill Print agent skill instructions (pipe to ~/.jcode/skills/agent-browser-axi/SKILL.md)
 `;
 
 function renderHelp(lines: string[]): string {
@@ -129,11 +138,66 @@ async function handleEval(args: string[]): Promise<string> {
   return renderOutput(blocks);
 }
 
+function handleSetup(args: string[]): string {
+  const subcommand = args[0];
+  if (!subcommand) {
+    throw new AbError('Missing setup subcommand', 'VALIDATION_ERROR', [
+      'Run `agent-browser-axi setup hooks` to install the Jcode session_start hook',
+      'Run `agent-browser-axi --skill` to print agent skill instructions',
+    ]);
+  }
+
+  if (subcommand !== 'hooks') {
+    throw new AbError(`Unknown setup subcommand: ${subcommand}`, 'VALIDATION_ERROR', [
+      'Run `agent-browser-axi setup hooks` to install the Jcode session_start hook',
+      'Run `agent-browser-axi setup --help` to see setup options',
+    ]);
+  }
+
+  const extraArgs = args.slice(1);
+  if (extraArgs.length > 0) {
+    throw new AbError(`Unexpected argument for setup hooks: ${extraArgs[0]}`, 'VALIDATION_ERROR', [
+      'Run `agent-browser-axi setup hooks` to install the Jcode session_start hook',
+      'Run `agent-browser-axi --skill` to print agent skill instructions',
+    ]);
+  }
+
+  const result = installJcodeHooks();
+  const blocks: string[] = [];
+  blocks.push(
+    encode({
+      setup: {
+        target: result.target,
+        status: result.status,
+        config: result.configPath,
+        hook: result.hook,
+        command: result.command,
+      },
+    }),
+  );
+  blocks.push(
+    renderHelp([
+      'Run `agent-browser-axi --skill` to print agent skill instructions',
+      `Save skill to ${result.skillPath} for automatic Jcode skill discovery`,
+    ]),
+  );
+  return renderOutput(blocks);
+}
+
 export async function main(argv: string[]): Promise<void> {
   const args = [...argv];
 
   if (args.includes('--help') || args.includes('-h')) {
-    process.stdout.write(HELP);
+    if (args[0] === 'setup') {
+      process.stdout.write(SETUP_HELP);
+    } else {
+      process.stdout.write(HELP);
+    }
+    return;
+  }
+
+  if (args.length === 1 && args[0] === '--skill') {
+    process.stdout.write(getSkillContent());
     return;
   }
 
@@ -173,6 +237,9 @@ export async function main(argv: string[]): Promise<void> {
         break;
       case 'eval':
         output = await handleEval(commandArgs);
+        break;
+      case 'setup':
+        output = handleSetup(commandArgs);
         break;
       case '':
         // No command = show current page state
